@@ -181,9 +181,7 @@ function shareText() {
   const result = state.result;
   if (!result) return "";
   const you = `${flag(result.yourCountry.countryCode)} ${result.yourCountry.countryName}`;
-  const them = result.practice
-    ? "a practice opponent"
-    : `${flag(result.opponent.countryCode)} a stranger playing for ${result.opponent.countryName}`;
+  const them = `${flag(result.opponent.countryCode)} a stranger playing for ${result.opponent.countryName}`;
   const outcome =
     result.yourScore > result.opponentScore
       ? "I won"
@@ -212,7 +210,7 @@ function onMessage(message) {
   }
   if (message.type === "queued") {
     $("queueTitle").textContent = "Looking for a stranger";
-    $("queueText").textContent = "Hang tight. If nobody joins soon, you’ll get a practice opponent so you can still play.";
+    $("queueText").textContent = "Hang tight. We’re finding you a stranger to play against.";
     show("queue");
     return;
   }
@@ -223,15 +221,13 @@ function onMessage(message) {
   if (message.type === "match") {
     state.match = message;
     state.result = null;
-    $("matchEyebrow").textContent = message.practice ? "Practice match" : "Match found";
+    $("matchEyebrow").textContent = "Match found";
     $("youFlag").textContent = flag(message.you.countryCode);
     $("youName").textContent = message.you.countryName;
     $("oppFlag").textContent = flag(message.opponent.countryCode);
     $("oppName").textContent = message.opponent.countryName;
-    $("oppLabel").textContent = message.practice ? "Practice opponent" : "Stranger";
-    $("matchNote").textContent = message.practice
-      ? "No stranger was free, so this is a practice opponent. Practice scores do not change the world ranking."
-      : "Same five photos. Guess the country.";
+    $("oppLabel").textContent = "Stranger";
+    $("matchNote").textContent = "Same five photos. Guess the country.";
     show("match");
     return;
   }
@@ -282,7 +278,7 @@ function onMessage(message) {
       : message.yourTimedOut
         ? "Time ran out"
         : `You guessed ${message.yourGuessName || "nothing"}`;
-    $("oppRevealLabel").textContent = message.practice ? "Practice opponent" : "Opponent";
+    $("oppRevealLabel").textContent = "Opponent";
     $("oppReveal").className = "reveal-card " + (message.opponentCorrect ? "good" : "bad");
     $("oppRevealText").textContent = message.opponentLeft
       ? "Opponent left"
@@ -300,16 +296,12 @@ function onMessage(message) {
     state.ranking = message.ranking;
     const won = message.yourScore > message.opponentScore;
     const tied = message.yourScore === message.opponentScore;
-    $("resultEyebrow").textContent = message.practice ? "Practice match over" : "Match over";
+    $("resultEyebrow").textContent = "Match over";
     $("resultTitle").textContent = won ? "You win" : tied ? "It’s a tie" : "They win";
-    $("resultLede").textContent = message.practice
-      ? `You scored ${message.yourScore} of ${message.rounds}. Practice opponent scored ${message.opponentScore}. This match did not change the world ranking.`
-      : `You scored ${message.yourScore} of ${message.rounds}. The stranger scored ${message.opponentScore}. Your correct guesses count for ${message.yourCountry.countryName}.`;
+    $("resultLede").textContent = `You scored ${message.yourScore} of ${message.rounds}. The stranger scored ${message.opponentScore}.`;
     $("shareScore").textContent = `${message.yourScore}–${message.opponentScore}`;
     $("shareLine").textContent = `${flag(message.yourCountry.countryCode)} Played for ${message.yourCountry.countryName}`;
-    $("shareFoot").textContent = message.practice
-      ? "Practice match · FiveViews"
-      : "Five photos. Guess the country. · FiveViews";
+    $("shareFoot").textContent = "Five photos. Guess the country. · FiveViews";
     const breakdown = $("resultBreakdown");
     breakdown.innerHTML = "";
     (message.breakdown || []).forEach((row) => {
