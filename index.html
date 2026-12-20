@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#08111c" />
+    <meta name="description" content="FiveViews is a fast photo duel. Guess the country in five pictures and play for your own country." />
+    <title>FiveViews</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="topbar">
+        <button class="brand" id="brandBtn" type="button" aria-label="FiveViews home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>FiveViews</span>
+        </button>
+        <button class="ghost" id="rankBtn" type="button">Ranking</button>
+      </header>
+
+      <main>
+        <section class="screen is-active" id="screen-home" data-screen="home">
+          <p class="eyebrow">Five photos. One stranger. Your country.</p>
+          <h1>Guess the country.<br />Play for yours.</h1>
+          <p class="lede">You and someone somewhere in the world see the same five pictures. Every correct guess counts toward your country’s place on the world ranking.</p>
+
+          <button class="country-chip" id="homeCountryBtn" type="button">
+            <span id="homeFlag">🏳️</span>
+            <span>
+              <small>Playing for</small>
+              <strong id="homeCountryName">Choose a country</strong>
+            </span>
+            <span class="chip-action">Change</span>
+          </button>
+
+          <button class="primary" id="playBtn" type="button">Play</button>
+          <p class="fine" id="homeStatus">Real players are matched live. If nobody is free, a labelled practice opponent steps in.</p>
+
+          <div class="home-rank" id="homeRank"></div>
+        </section>
+
+        <section class="screen" id="screen-country" data-screen="country">
+          <p class="eyebrow">Your side</p>
+          <h2>Which country do you play for?</h2>
+          <label class="search">
+            <span class="sr-only">Search countries</span>
+            <input id="countrySearch" type="search" placeholder="Search countries" autocomplete="off" />
+          </label>
+          <div class="country-list" id="countryList" role="listbox" aria-label="Countries"></div>
+        </section>
+
+        <section class="screen" id="screen-queue" data-screen="queue">
+          <div class="pulse" aria-hidden="true"></div>
+          <p class="eyebrow">Matchmaking</p>
+          <h2 id="queueTitle">Looking for a stranger</h2>
+          <p class="lede" id="queueText">Hang tight. If nobody joins soon, you’ll get a practice opponent so you can still play.</p>
+          <button class="ghost wide" id="cancelBtn" type="button">Cancel</button>
+        </section>
+
+        <section class="screen" id="screen-match" data-screen="match">
+          <p class="eyebrow" id="matchEyebrow">Match found</p>
+          <div class="versus">
+            <div class="side">
+              <span class="big-flag" id="youFlag">🏳️</span>
+              <strong id="youName">You</strong>
+              <small>You</small>
+            </div>
+            <div class="vs">VS</div>
+            <div class="side">
+              <span class="big-flag" id="oppFlag">🏳️</span>
+              <strong id="oppName">Stranger</strong>
+              <small id="oppLabel">Stranger</small>
+            </div>
+          </div>
+          <p class="lede" id="matchNote">Same five photos. Guess the country.</p>
+        </section>
+
+        <section class="screen play-screen" id="screen-play" data-screen="play">
+          <div class="play-meta">
+            <span id="roundLabel">Photo 1 of 5</span>
+            <span class="timer" id="timer">22</span>
+          </div>
+          <div class="scoreline">
+            <span id="youScoreLine">You 0</span>
+            <span id="oppScoreLine">Them 0</span>
+          </div>
+          <figure class="photo-frame">
+            <img id="photo" alt="Mystery place. Guess the country." />
+          </figure>
+          <p class="prompt" id="playPrompt">Where was this photo taken?</p>
+          <p class="locked" id="lockedNote" hidden>Guess locked. Waiting for the other player.</p>
+          <label class="search">
+            <span class="sr-only">Search countries</span>
+            <input id="guessSearch" type="search" placeholder="Search countries" autocomplete="off" />
+          </label>
+          <div class="country-list compact" id="guessList" role="listbox" aria-label="Guess a country"></div>
+        </section>
+
+        <section class="screen" id="screen-reveal" data-screen="reveal">
+          <p class="eyebrow" id="revealRound">Photo 1</p>
+          <h2 id="revealCountry">Country</h2>
+          <div class="reveal-grid">
+            <article class="reveal-card" id="youReveal">
+              <small>You</small>
+              <strong id="youRevealText">—</strong>
+            </article>
+            <article class="reveal-card" id="oppReveal">
+              <small id="oppRevealLabel">Opponent</small>
+              <strong id="oppRevealText">—</strong>
+            </article>
+          </div>
+          <p class="score-burst" id="revealScore">0 – 0</p>
+        </section>
+
+        <section class="screen" id="screen-result" data-screen="result">
+          <p class="eyebrow" id="resultEyebrow">Match over</p>
+          <h2 id="resultTitle">You scored 0</h2>
+          <p class="lede" id="resultLede"></p>
+          <ol class="breakdown" id="resultBreakdown"></ol>
+
+          <div class="share-card" id="shareCard">
+            <p class="share-kicker">FiveViews</p>
+            <p class="share-score" id="shareScore">0–0</p>
+            <p class="share-line" id="shareLine">Played for a country</p>
+            <p class="share-foot" id="shareFoot">Five photos. Guess the country.</p>
+          </div>
+
+          <div class="share-actions">
+            <button class="primary" id="shareXBtn" type="button">Share on X</button>
+            <button class="ghost wide" id="copyBtn" type="button">Copy result</button>
+          </div>
+          <p class="fine" id="copyStatus" hidden></p>
+
+          <aside class="sponsor" aria-label="Sponsor placeholder">
+            <p class="sponsor-kicker">Sponsor</p>
+            <p>This space is reserved for a sponsor between matches. Guesses stay uninterrupted.</p>
+          </aside>
+
+          <button class="primary" id="againBtn" type="button">Play again</button>
+          <button class="ghost wide" id="resultRankBtn" type="button">World ranking</button>
+        </section>
+
+        <section class="screen" id="screen-rank" data-screen="rank">
+          <p class="eyebrow">World ranking</p>
+          <h2>Countries by accuracy</h2>
+          <p class="lede">Ranked by the share of correct guesses, so a country with more players does not automatically win. A country needs at least five answers to take a ranked place.</p>
+          <ol class="rank-list" id="rankList"></ol>
+          <button class="ghost wide" id="rankBackBtn" type="button">Back</button>
+          <button class="text-link" id="creditsBtn" type="button">Photo credits</button>
+        </section>
+
+        <section class="screen" id="screen-credits" data-screen="credits">
+          <p class="eyebrow">Photos</p>
+          <h2>Sources and licences</h2>
+          <p class="lede">Every picture is free to use. Credits stay off the guessing screen so they cannot give the answer away.</p>
+          <div class="credit-list" id="creditList"></div>
+          <button class="ghost wide" id="creditsBackBtn" type="button">Back</button>
+        </section>
+      </main>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="countries.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
