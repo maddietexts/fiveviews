@@ -39,6 +39,15 @@ button, input { font: inherit; }
   flex-direction: column;
 }
 
+.wake {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 200, 87, 0.14);
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
 .topbar {
   display: flex;
   align-items: center;

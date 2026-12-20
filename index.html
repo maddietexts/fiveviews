@@ -29,6 +29,7 @@
   </head>
   <body>
     <div class="app" id="app">
+      <p class="wake" id="wakeBanner" hidden>Server is waking up. This can take about a minute.</p>
       <header class="topbar">
         <button class="brand" id="brandBtn" type="button" aria-label="FiveViews home">
           <img class="brand-mark" src="logo.svg" alt="" width="28" height="28" />
@@ -53,7 +54,8 @@
           </button>
 
           <button class="primary" id="playBtn" type="button">Play</button>
-          <p class="fine" id="homeStatus">Players are matched live with a stranger.</p>
+          <button class="ghost wide" id="dailyBtn" type="button">Today’s challenge</button>
+          <p class="fine" id="homeStatus">Players are matched live with a stranger. Today’s challenge uses the same five photos for everyone.</p>
 
           <div class="home-rank" id="homeRank"></div>
         </section>
@@ -129,12 +131,14 @@
             </article>
           </div>
           <p class="score-burst" id="revealScore">0 – 0</p>
+          <p class="fine" id="revealCredit"></p>
         </section>
 
         <section class="screen" id="screen-result" data-screen="result">
           <p class="eyebrow" id="resultEyebrow">Match over</p>
           <h2 id="resultTitle">You scored 0</h2>
           <p class="lede" id="resultLede"></p>
+          <p class="fine" id="resultRankLine"></p>
           <ol class="breakdown" id="resultBreakdown"></ol>
 
           <div class="share-card" id="shareCard">
@@ -155,7 +159,8 @@
             <p>This space is reserved for a sponsor between matches. Guesses stay uninterrupted.</p>
           </aside>
 
-          <button class="primary" id="againBtn" type="button">Play again</button>
+          <button class="primary" id="rematchBtn" type="button">Rematch</button>
+          <button class="ghost wide" id="againBtn" type="button">Play again</button>
           <button class="ghost wide" id="resultRankBtn" type="button">World ranking</button>
         </section>
 
@@ -171,7 +176,7 @@
         <section class="screen" id="screen-credits" data-screen="credits">
           <p class="eyebrow">Photos</p>
           <h2>Sources and licences</h2>
-          <p class="lede">Every picture is free to use. Credits stay off the guessing screen so they cannot give the answer away.</p>
+          <p class="lede">Every picture is free to use. Credits appear after a photo is revealed, so they cannot give the answer away early.</p>
           <div class="credit-list" id="creditList"></div>
           <button class="ghost wide" id="creditsBackBtn" type="button">Back</button>
         </section>

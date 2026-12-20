@@ -16,6 +16,10 @@ const state = {
   timerId: null,
   result: null,
   opponentGuessed: false,
+  revealedCredits: [],
+  revealWatch: null,
+  revealWatchLate: null,
+  wakeTimer: null,
 };
 
 localStorage.setItem("fiveviews.playerId", state.playerId);
@@ -72,12 +76,33 @@ function socketUrl() {
   return `${protocol}//${url.host}/ws`;
 }
 
+function setWake(visible) {
+  $("wakeBanner").hidden = !visible;
+}
+
+async function checkBackend() {
+  state.wakeTimer = setTimeout(() => setWake(true), 1200);
+  try {
+    const response = await fetch(backendUrl("/api/health"), { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error("Backend is not ready");
+    setWake(false);
+  } catch {
+    setWake(true);
+    setTimeout(checkBackend, 4000);
+  } finally {
+    clearTimeout(state.wakeTimer);
+  }
+}
+
 function connect() {
   const ws = new WebSocket(socketUrl());
   state.ws = ws;
   ws.addEventListener("open", () => {
     state.connected = true;
+    setWake(false);
     send({ type: "hello", playerId: state.playerId, countryCode: state.countryCode });
+    if (state.screen === "play") send({ type: "sync" });
   });
   ws.addEventListener("message", (event) => {
     let message;
@@ -92,6 +117,7 @@ function connect() {
     if (state.ws === ws) {
       state.connected = false;
       toast("Reconnecting…");
+      setWake(true);
       setTimeout(connect, 900);
     }
   });
@@ -166,7 +192,10 @@ function startTimer(endsAt) {
     const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
     $("timer").textContent = String(left);
     $("timer").classList.toggle("hot", left <= 5);
-    if (left <= 0) stopTimer();
+    if (left <= 0) {
+      stopTimer();
+      onRoundTimeUp();
+    }
   };
   tick();
   state.timerId = setInterval(tick, 200);
@@ -177,10 +206,48 @@ function stopTimer() {
   state.timerId = null;
 }
 
+function clearRevealWatch() {
+  if (state.revealWatch) clearTimeout(state.revealWatch);
+  if (state.revealWatchLate) clearTimeout(state.revealWatchLate);
+  state.revealWatch = null;
+  state.revealWatchLate = null;
+}
+
+function onRoundTimeUp() {
+  if (state.screen !== "play") return;
+  state.locked = true;
+  $("guessSearch").disabled = true;
+  $("lockedNote").hidden = false;
+  $("lockedNote").textContent = "Round ending…";
+  clearRevealWatch();
+  state.revealWatch = setTimeout(() => {
+    if (state.screen === "play") send({ type: "sync" });
+  }, 2500);
+  state.revealWatchLate = setTimeout(() => {
+    if (state.screen !== "play") return;
+    toast("Still waiting for the result. Reconnecting…");
+    if (state.ws) state.ws.close();
+  }, 6500);
+}
+
+function rememberCredit(credit, round) {
+  if (!credit) return;
+  state.revealedCredits.push({ ...credit, round });
+}
+
+function prefetchPhoto(url) {
+  if (!url) return;
+  const image = new Image();
+  image.src = backendUrl(url);
+}
+
 function shareText() {
   const result = state.result;
   if (!result) return "";
   const you = `${flag(result.yourCountry.countryCode)} ${result.yourCountry.countryName}`;
+  if (result.daily || !result.opponent) {
+    return `I scored ${result.yourScore} of ${result.rounds} on today’s FiveViews challenge. I played for ${you}. ${location.origin}`;
+  }
   const them = `${flag(result.opponent.countryCode)} a stranger playing for ${result.opponent.countryName}`;
   const outcome =
     result.yourScore > result.opponentScore
@@ -209,8 +276,10 @@ function onMessage(message) {
     return;
   }
   if (message.type === "queued") {
-    $("queueTitle").textContent = "Looking for a stranger";
-    $("queueText").textContent = "Hang tight. We’re finding you a stranger to play against.";
+    $("queueTitle").textContent = message.rematch ? "Waiting for a rematch" : "Looking for a stranger";
+    $("queueText").textContent = message.rematch
+      ? "Hang tight. If the rematch does not start, we’ll find another stranger."
+      : "Hang tight. We’re finding you a stranger to play against.";
     show("queue");
     return;
   }
@@ -224,20 +293,29 @@ function onMessage(message) {
     $("matchEyebrow").textContent = "Match found";
     $("youFlag").textContent = flag(message.you.countryCode);
     $("youName").textContent = message.you.countryName;
-    $("oppFlag").textContent = flag(message.opponent.countryCode);
-    $("oppName").textContent = message.opponent.countryName;
-    $("oppLabel").textContent = "Stranger";
-    $("matchNote").textContent = "Same five photos. Guess the country.";
+    if (message.daily || !message.opponent) {
+      $("oppFlag").textContent = "📅";
+      $("oppName").textContent = "Today";
+      $("oppLabel").textContent = "Challenge";
+    } else {
+      $("oppFlag").textContent = flag(message.opponent.countryCode);
+      $("oppName").textContent = message.opponent.countryName;
+      $("oppLabel").textContent = "Stranger";
+    }
+    $("matchNote").textContent = message.daily
+      ? `Today’s challenge, ${message.dailyDate}. Same five photos for everyone.`
+      : "Same five photos. Guess the country.";
     show("match");
     return;
   }
   if (message.type === "round") {
+    clearRevealWatch();
     state.round = message;
     state.locked = false;
     state.opponentGuessed = false;
     $("roundLabel").textContent = `Photo ${message.round} of ${message.total}`;
     $("youScoreLine").textContent = `You ${currentScore("you")}`;
-    $("oppScoreLine").textContent = `Them ${currentScore("opp")}`;
+    $("oppScoreLine").textContent = message.daily ? "Today’s challenge" : `Them ${currentScore("opp")}`;
     $("photo").src = backendUrl(message.photoUrl);
     $("photo").alt = "Mystery place. Guess the country.";
     $("playPrompt").hidden = false;
@@ -269,7 +347,10 @@ function onMessage(message) {
   }
   if (message.type === "reveal") {
     stopTimer();
+    clearRevealWatch();
     state.lastReveal = message;
+    rememberCredit(message.credit, message.round);
+    prefetchPhoto(message.nextPhotoUrl);
     $("revealRound").textContent = `Photo ${message.round} of ${message.total}`;
     $("revealCountry").textContent = `${flag(message.correctCode)} ${message.correctName}`;
     $("youReveal").className = "reveal-card " + (message.yourCorrect ? "good" : "bad");
@@ -278,16 +359,24 @@ function onMessage(message) {
       : message.yourTimedOut
         ? "Time ran out"
         : `You guessed ${message.yourGuessName || "nothing"}`;
-    $("oppRevealLabel").textContent = "Opponent";
-    $("oppReveal").className = "reveal-card " + (message.opponentCorrect ? "good" : "bad");
-    $("oppRevealText").textContent = message.opponentLeft
-      ? "Opponent left"
-      : message.opponentCorrect
-        ? "They got it"
-        : message.opponentTimedOut
-          ? "They ran out of time"
-          : "They missed";
-    $("revealScore").textContent = `${message.yourScore} – ${message.opponentScore}`;
+    $("oppRevealLabel").textContent = message.daily ? "Challenge" : "Opponent";
+    $("oppReveal").className = "reveal-card " + (message.daily ? "" : message.opponentCorrect ? "good" : "bad");
+    $("oppRevealText").textContent = message.daily
+      ? "Same photos for everyone today"
+      : message.opponentLeft
+        ? "Opponent left"
+        : message.opponentCorrect
+          ? "They got it"
+          : message.opponentTimedOut
+            ? "They ran out of time"
+            : "They missed";
+    $("revealScore").textContent = message.daily
+      ? `${message.yourScore}`
+      : `${message.yourScore} – ${message.opponentScore}`;
+    const credit = message.credit;
+    $("revealCredit").textContent = credit
+      ? `${credit.author} · ${credit.license}`
+      : "";
     show("reveal");
     return;
   }
@@ -297,11 +386,20 @@ function onMessage(message) {
     const won = message.yourScore > message.opponentScore;
     const tied = message.yourScore === message.opponentScore;
     $("resultEyebrow").textContent = "Match over";
-    $("resultTitle").textContent = won ? "You win" : tied ? "It’s a tie" : "They win";
-    $("resultLede").textContent = `You scored ${message.yourScore} of ${message.rounds}. The stranger scored ${message.opponentScore}.`;
-    $("shareScore").textContent = `${message.yourScore}–${message.opponentScore}`;
+    $("resultTitle").textContent = message.daily
+      ? `You scored ${message.yourScore}`
+      : won ? "You win" : tied ? "It’s a tie" : "They win";
+    $("resultLede").textContent = message.daily
+      ? `You scored ${message.yourScore} of ${message.rounds} on today’s challenge.`
+      : `You scored ${message.yourScore} of ${message.rounds}. The stranger scored ${message.opponentScore}.`;
+    $("resultRankLine").textContent = standingText(message.standing);
+    $("shareScore").textContent = message.daily
+      ? `${message.yourScore}/${message.rounds}`
+      : `${message.yourScore}–${message.opponentScore}`;
     $("shareLine").textContent = `${flag(message.yourCountry.countryCode)} Played for ${message.yourCountry.countryName}`;
-    $("shareFoot").textContent = "Five photos. Guess the country. · FiveViews";
+    $("shareFoot").textContent = message.daily
+      ? "Today’s challenge · FiveViews"
+      : "Five photos. Guess the country. · FiveViews";
     const breakdown = $("resultBreakdown");
     breakdown.innerHTML = "";
     (message.breakdown || []).forEach((row) => {
@@ -310,7 +408,7 @@ function onMessage(message) {
       item.innerHTML = `
         <span>${row.round}</span>
         <span>${escapeHtml(row.correctName)}<br /><small>You guessed ${escapeHtml(guess)}</small></span>
-        <span class="mark ${row.yourCorrect ? "good" : "bad"}">${row.yourCorrect ? "You" : "Miss"} · ${row.opponentCorrect ? "They hit" : "They missed"}</span>
+        <span class="mark ${row.yourCorrect ? "good" : "bad"}">${row.yourCorrect ? "You" : "Miss"}${message.daily ? "" : row.opponentCorrect ? " · They hit" : " · They missed"}</span>
       `;
       breakdown.appendChild(item);
     });
@@ -318,6 +416,24 @@ function onMessage(message) {
     renderRanking($("homeRank"), state.ranking, 3);
     show("result");
   }
+}
+
+function standingText(standing) {
+  if (!standing) return "";
+  const pct = standing.total ? `${Math.round(standing.accuracy * 100)}%` : "0%";
+  if (standing.ranked && standing.place) {
+    return `${standing.name} is ${ordinal(standing.place)} on the world ranking, ${pct} accuracy, ${standing.correct}/${standing.total} correct.`;
+  }
+  return `${standing.name} has ${standing.correct}/${standing.total} correct and needs ${standing.minAnswers} answers to take a ranked place.`;
+}
+
+function ordinal(value) {
+  const mod100 = value % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${value}th`;
+  if (value % 10 === 1) return `${value}st`;
+  if (value % 10 === 2) return `${value}nd`;
+  if (value % 10 === 3) return `${value}rd`;
+  return `${value}th`;
 }
 
 function currentScore(side) {
@@ -338,11 +454,15 @@ async function loadCredits() {
   const data = await response.json();
   const list = $("creditList");
   list.innerHTML = "";
-  data.photos.forEach((photo) => {
+  if (!state.revealedCredits.length) {
+    list.innerHTML = `<p class="fine">${escapeHtml(data.note || "Photo credits appear after each photo is revealed.")}</p>`;
+    return;
+  }
+  state.revealedCredits.forEach((photo) => {
     const item = document.createElement("article");
     item.className = "credit-item";
     const author = photo.author || "Unknown author";
-    item.innerHTML = `<strong>${escapeHtml(photo.country)}</strong>${escapeHtml(author)}<br />${escapeHtml(photo.license)}<br /><a href="${escapeHtml(photo.source)}" target="_blank" rel="noopener noreferrer">Source</a>`;
+    item.innerHTML = `<strong>Photo ${escapeHtml(photo.round)}</strong>${escapeHtml(author)}<br />${escapeHtml(photo.license)}<br /><a href="${escapeHtml(photo.source)}" target="_blank" rel="noopener noreferrer">Source</a>`;
     list.appendChild(item);
   });
 }
@@ -362,7 +482,7 @@ $("homeCountryBtn").addEventListener("click", () => {
   renderCountryList($("countryList"), "", setCountry, state.countryCode);
   show("country");
 });
-$("playBtn").addEventListener("click", () => {
+function startPlay(mode) {
   if (!state.countryCode) {
     $("countrySearch").value = "";
     renderCountryList($("countryList"), "", setCountry, state.countryCode);
@@ -371,10 +491,13 @@ $("playBtn").addEventListener("click", () => {
   }
   if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
     toast("Still connecting. Try again in a moment.");
+    setWake(true);
     return;
   }
-  send({ type: "play" });
-});
+  send(mode === "daily" ? { type: "play", mode: "daily" } : { type: "play" });
+}
+$("playBtn").addEventListener("click", () => startPlay());
+$("dailyBtn").addEventListener("click", () => startPlay("daily"));
 $("cancelBtn").addEventListener("click", () => send({ type: "cancel" }));
 $("countrySearch").addEventListener("input", (event) => {
   renderCountryList($("countryList"), event.target.value, setCountry, state.countryCode);
@@ -383,6 +506,7 @@ $("guessSearch").addEventListener("input", (event) => {
   renderCountryList($("guessList"), event.target.value, submitGuess, null);
 });
 $("againBtn").addEventListener("click", () => send({ type: "play" }));
+$("rematchBtn").addEventListener("click", () => send({ type: "rematch" }));
 $("resultRankBtn").addEventListener("click", () => {
   renderRanking($("rankList"), state.ranking);
   show("rank");
@@ -411,6 +535,7 @@ $("shareXBtn").addEventListener("click", () => {
 
 renderHomeCountry();
 renderCountryList($("countryList"), "", setCountry, state.countryCode);
+checkBackend();
 connect();
 if (!state.countryCode) {
   show("country");
