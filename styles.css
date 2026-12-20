@@ -142,6 +142,9 @@ h2 { font-size: 2rem; }
 
 .fine { font-size: 0.86rem; }
 
+.x-account { margin: 0; text-align: center; }
+.x-account a { color: var(--accent-2); font-weight: 600; text-decoration: none; }
+
 .country-chip {
   display: flex;
   align-items: center;

@@ -4,6 +4,10 @@ FiveViews is a photo game. You choose a country to play for, get matched with an
 
 Play: https://geoguesser.sweethomereset.com/
 
+## X
+
+Follow [@maddietexted](https://x.com/maddietexted) on X: https://x.com/maddietexted
+
 ## Coin
 
 FiveViews (FIVE)
